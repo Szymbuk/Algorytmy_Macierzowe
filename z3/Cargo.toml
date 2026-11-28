@@ -6,3 +6,8 @@ edition = "2024"
 [dependencies]
 z1 = { path = "../z1" }
 z2 = { path = "../z2" }
+ndarray = { workspace = true }
+ndarray-linalg = { workspace = true }
+image = { workspace = true }
+csv = { workspace = true }
+serde = { workspace = true }
