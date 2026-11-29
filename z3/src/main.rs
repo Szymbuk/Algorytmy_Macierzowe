@@ -46,5 +46,38 @@ fn main() -> Result<(), Box<dyn Error>> {
         );
     }
 
+
+
+
+    // 4. Przykład użycia kompresji i rekonstrukcji dla wszystkich 3 kanałów HSV
+    let max_rank = 4;
+    let epsilon = 2.0;
+    println!("\n--- Przykład kompresji (max_rank = {max_rank}, epsilon = {epsilon}) ---");
+
+    let tree_h = compress_full_matrix(&hsv.h.view(), max_rank, epsilon)?;
+    let tree_s = compress_full_matrix(&hsv.s.view(), max_rank, epsilon)?;
+    let tree_v = compress_full_matrix(&hsv.v.view(), max_rank, epsilon)?;
+
+    let orig_floats = h * w;
+    for (name, tree) in [("H", &tree_h), ("S", &tree_s), ("V", &tree_v)] {
+        let stored = tree.stored_floats();
+        let ratio = (stored as f64 / orig_floats as f64) * 100.0;
+        println!(
+            "Drzewo {name}: liście = {}, głębokość = {}, floaty = {stored}/{orig_floats} ({ratio:.1}% oryginału)",
+            tree.leaf_count(),
+            tree.depth(),
+        );
+    }
+
+    // Rekonstrukcja skompresowanych macierzy z powrotem do HsvMatrices
+    let compressed_hsv = HsvMatrices {
+        h: reconstruct_matrix(&tree_h),
+        s: reconstruct_matrix(&tree_s),
+        v: reconstruct_matrix(&tree_v),
+    };
+    let preview_path = "z3/output/example_compressed_rgb.png";
+    compressed_hsv.save_rgb(preview_path)?;
+    println!("Zapisano podgląd zrekonstruowanego obrazu: {preview_path}");
+
     Ok(())
 }
