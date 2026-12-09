@@ -2098,6 +2098,10 @@ dependencies = [
 name = "z4"
 version = "0.1.0"
 dependencies = [
+ "ndarray",
+ "ndarray-linalg",
+ "rand 0.10.3",
+ "rand_chacha 0.10.0",
  "z1",
  "z2",
  "z3",

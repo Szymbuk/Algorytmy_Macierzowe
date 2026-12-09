@@ -7,3 +7,7 @@ edition = "2024"
 z1 = { path = "../z1" }
 z2 = { path = "../z2" }
 z3 = { path = "../z3" }
+ndarray = { workspace = true }
+ndarray-linalg = { workspace = true }
+rand = { workspace = true }
+rand_chacha = { workspace = true }
