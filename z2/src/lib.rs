@@ -1,8 +1,8 @@
 pub mod invert_binet_strassen;
-pub mod factorizationLU_binet_strassen;
+pub mod factorization_lu_binet_strassen;
 pub mod invert_laderman;
 pub use crate::invert_binet_strassen::{recursive_matrix_inversion};
-pub use crate::factorizationLU_binet_strassen::{recursive_lu};
+pub use crate::factorization_lu_binet_strassen::{recursive_lu};
 pub use crate::invert_laderman::{recursive_matrix_inversion_9block};
 //use::z1::{generate_nxn_matrix,generate_seeded_matrix,generate_sizes, OperationCounter,Counter,EmptyCounter,binet_multiplication, strassen_multiplication,laderman_multiplication,dot_product,make_even};
 pub use z1::*;

@@ -1,4 +1,4 @@
-use ndarray::{Array1, Array2, ArrayView2, s};
+use ndarray::{Array1, Array2, ArrayView2};
 #[cfg(target_os = "linux")]
 use ndarray_linalg::SVD;
 use std::error::Error;
