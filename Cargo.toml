@@ -7,7 +7,6 @@ members = ["benchmarks",
 ]
 resolver = "3"
 
-
 [workspace.dependencies]
 ndarray = "0.17.2"
 criterion = "0.8.2"
@@ -17,7 +16,14 @@ rand_chacha = "0.10.0"
 assert_float_eq = "1.2.0"
 csv = "1.4.0"
 ndarray-csv = "0.5.4"
+nalgebra = "0.33"
 serde = { version = "1.0.229", features = ["derive"] }
-ndarray-linalg = { version = "0.18.1", features = ["openblas-static"] } 
+ndarray-linalg = { version = "0.18.1", features = ["openblas-static"], default-features = false }
 openblas-src = { version = "0.10", features = ["native-tls"] }
-image = "0.25" 
+image = "0.25"
+
+#[target.'cfg(target_os = "linux")'.dependencies]
+#ndarray-linalg = { workspace = true, features = ["openblas-static"], default-features = false }
+#
+#[target.'cfg(target_os = "windows")'.dependencies]
+#nalgebra = { workspace = true }

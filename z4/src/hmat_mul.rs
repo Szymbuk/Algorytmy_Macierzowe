@@ -1,11 +1,58 @@
 use crate::hmat_vec::{hmatrix_transpose_vec_mul, hmatrix_vec_mul};
 use ndarray::{Array2, ArrayView2, Axis, concatenate, s};
+#[cfg(not(target_os = "windows"))]
 use ndarray_linalg::QR;
 use std::error::Error;
 use z3::{BlockBounds, HNode, NodeKind, compress_matrix, truncated_svd};
 
 /// Próg uznawania elementu lub wartości osobliwej za numeryczne zero (spójny z `z3`).
 const ZERO_TOL: f64 = 1e-12;
+
+/// Zwraca zredukowany rozkład QR (`Q` o wymiarach `m × k`, `R` o wymiarach `k × n`,
+/// gdzie `k = min(m, n)`) dla macierzy `m` (`m × n`) w sposób niezależny od systemu.
+#[cfg(not(target_os = "windows"))]
+fn thin_qr(m: &ArrayView2<f64>) -> Result<(Array2<f64>, Array2<f64>), Box<dyn Error>> {
+    let (rows, cols) = m.dim();
+    let k = rows.min(cols);
+    let (q_full, r_full) = m.to_owned().qr()?;
+    let q = q_full.slice(s![.., 0..k]).to_owned();
+    let r = r_full.slice(s![0..k, ..]).to_owned();
+    Ok((q, r))
+}
+
+#[cfg(target_os = "windows")]
+fn thin_qr(m: &ArrayView2<f64>) -> Result<(Array2<f64>, Array2<f64>), Box<dyn Error>> {
+    use nalgebra::DMatrix;
+
+    let (rows, cols) = m.dim();
+    let k = rows.min(cols);
+
+    // `ndarray` domyślnie przechowuje dane w układzie wierszowym (row-major),
+    // więc transpozycja daje ciągły bufor kolumnowy (column-major) zgodny z `nalgebra`.
+    let m_std = m.as_standard_layout();
+    let col_major_data: Vec<f64> = m_std.t().iter().copied().collect();
+    let na_mat = DMatrix::from_column_slice(rows, cols, &col_major_data);
+
+    let qr = na_mat.qr();
+    let q_full = qr.q();
+    let r_full = qr.r();
+
+    let mut q = Array2::<f64>::zeros((rows, k));
+    for r_idx in 0..rows {
+        for c_idx in 0..k {
+            q[[r_idx, c_idx]] = q_full[(r_idx, c_idx)];
+        }
+    }
+
+    let mut r = Array2::<f64>::zeros((k, cols));
+    for r_idx in 0..k {
+        for c_idx in 0..cols {
+            r[[r_idx, c_idx]] = r_full[(r_idx, c_idx)];
+        }
+    }
+
+    Ok((q, r))
+}
 
 fn is_zero_matrix(m: &ArrayView2<f64>) -> bool {
     m.iter().all(|&x| x.abs() <= ZERO_TOL)
@@ -79,8 +126,9 @@ fn compress_low_rank(
 
     // Szybka ścieżka QR-SVD dla r < h i r < w: unika tworzenia gęstej macierzy h × w
     if r < h && r < w {
-        let (q_u, r_u) = u.to_owned().qr()?;
-        let (q_v, r_v_qr) = v.t().to_owned().qr()?;
+        let (q_u, r_u) = thin_qr(u)?;
+        let vt_view = v.t();
+        let (q_v, r_v_qr) = thin_qr(&vt_view)?;
         let core = r_u.dot(&r_v_qr.t());
 
         let svd = truncated_svd(&core.view(), max_rank + 1)?;

@@ -16,17 +16,18 @@ name = "operation_comparison"
 path = "src/operation_comparison/operation_comparison.rs"
 
 
-[[example]]
-name = "time_complexity_calculator"
-path = "src/time_complexity_calculator.rs"
+#[[example]]
+#name = "time_complexity_calculator"
+#path = "src/time_complexity_calculator.rs"
 
 [dependencies]
 z1 = { path = "../z1" }
 ndarray =  {workspace = true}
 #ndarray-linalg = { workspace = true}
 
-[target.'cfg(target_os = "linux")'.dependencies]
-ndarray-linalg = { workspace = true, features = ["openblas-system"] }
+[target.'cfg(not(target_os = "windows"))'.dependencies]
+ndarray-linalg = { workspace = true, default-features = false, features = ["openblas-static"] }
+openblas-src = { workspace = true }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 nalgebra = { workspace = true }

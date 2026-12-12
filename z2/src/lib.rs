@@ -6,8 +6,45 @@ pub use crate::factorizationLU_binet_strassen::{recursive_lu};
 pub use crate::invert_laderman::{recursive_matrix_inversion_9block};
 //use::z1::{generate_nxn_matrix,generate_seeded_matrix,generate_sizes, OperationCounter,Counter,EmptyCounter,binet_multiplication, strassen_multiplication,laderman_multiplication,dot_product,make_even};
 pub use z1::*;
-// pub use ndarray_linalg::Inverse;
-// pub use ndarray_linalg::Factorize;
+#[cfg(not(target_os = "windows"))]
+pub use ndarray_linalg::{Factorize, Inverse};
+
+#[cfg(target_os = "windows")]
+pub trait NdarrayInverse {
+    type Output;
+    fn inv(&self) -> Result<Self::Output, &'static str>;
+}
+
+#[cfg(target_os = "windows")]
+impl NdarrayInverse for Array2<f64> {
+    type Output = Array2<f64>;
+
+    fn inv(&self) -> Result<Self::Output, &'static str> {
+        use nalgebra::DMatrix;
+
+        let (nrows, ncols) = self.dim();
+        if nrows != ncols {
+            return Err("Macierz musi być kwadratowa, aby obliczyć odwrotność");
+        }
+
+        let std_view = self.as_standard_layout();
+        // `nalgebra::DMatrix::from_column_slice` oczekuje danych po kolumnach (column-major).
+        let col_major: Vec<f64> = std_view.t().iter().copied().collect();
+        let na_mat = DMatrix::from_column_slice(nrows, ncols, &col_major);
+
+        let inv_mat = na_mat
+            .try_inverse()
+            .ok_or("Macierz jest osobliwa i nie da się jej odwrócić")?;
+
+        let mut out = Array2::<f64>::zeros((nrows, ncols));
+        for r in 0..nrows {
+            for c in 0..ncols {
+                out[[r, c]] = inv_mat[(r, c)];
+            }
+        }
+        Ok(out)
+    }
+}
 
 #[derive(PartialEq, Eq, Clone, Copy)]
 pub enum MatrixType {

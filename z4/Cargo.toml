@@ -13,7 +13,8 @@ rand = { workspace = true }
 rand_chacha = { workspace = true }
 
 [target.'cfg(target_os = "linux")'.dependencies]
-ndarray-linalg = { workspace = true, features = ["openblas-system"] }
+ndarray-linalg = { version = "0.18.1", default-features = false, features = ["openblas-static"] }
+openblas-src = { version = "0.10", features = ["native-tls"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 nalgebra = { workspace = true }
