@@ -1,4 +1,5 @@
 use ndarray::{Array1, Array2, ArrayView2, s};
+#[cfg(target_os = "linux")]
 use ndarray_linalg::SVD;
 use std::error::Error;
 use std::path::Path;
@@ -18,8 +19,23 @@ pub struct TruncatedSvdResult {
 /// Wylicza wszystkie wartości osobliwe σ_1 ≥ σ_2 ≥ ... ≥ σ_min(h,w) dla całej macierzy.
 /// Nie liczy macierzy U i V^T, dzięki czemu jest znacznie szybsze od pełnego SVD.
 pub fn singular_values(matrix: &ArrayView2<f64>) -> Result<Array1<f64>, Box<dyn Error>> {
-    let (_, sigma, _) = matrix.svd(false, false)?;
-    Ok(sigma)
+    #[cfg(target_os = "linux")]
+    {
+        let (_, sigma, _) = matrix.svd(false, false)?;
+        Ok(sigma)
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        let (h, w) = matrix.dim();
+        if h == 0 || w == 0 {
+            return Ok(Array1::zeros(0));
+        }
+        let m = nalgebra::DMatrix::from_row_iterator(h, w, matrix.iter().copied());
+        let svd = m.svd(false, false);
+        let sigma_vec: Vec<f64> = svd.singular_values.iter().copied().collect();
+        Ok(Array1::from_vec(sigma_vec))
+    }
 }
 
 /// Wylicza częściowe (obcięte) SVD dla podbloku macierzy, zachowując `k` największych składowych.
@@ -28,17 +44,58 @@ pub fn truncated_svd(
     block: &ArrayView2<f64>,
     k: usize,
 ) -> Result<TruncatedSvdResult, Box<dyn Error>> {
-    let (u_opt, sigma, vt_opt) = block.svd(true, true)?;
-    let u_full = u_opt.ok_or("SVD nie zwróciło macierzy U")?;
-    let vt_full = vt_opt.ok_or("SVD nie zwróciło macierzy V^T")?;
+    #[cfg(target_os = "linux")]
+    {
+        let (u_opt, sigma, vt_opt) = block.svd(true, true)?;
+        let u_full = u_opt.ok_or("SVD nie zwróciło macierzy U")?;
+        let vt_full = vt_opt.ok_or("SVD nie zwróciło macierzy V^T")?;
 
-    let actual_k = k.min(sigma.len());
+        let actual_k = k.min(sigma.len());
 
-    Ok(TruncatedSvdResult {
-        u: u_full.slice(s![.., 0..actual_k]).to_owned(),
-        sigma: sigma.slice(s![0..actual_k]).to_owned(),
-        vt: vt_full.slice(s![0..actual_k, ..]).to_owned(),
-    })
+        Ok(TruncatedSvdResult {
+            u: u_full.slice(s![.., 0..actual_k]).to_owned(),
+            sigma: sigma.slice(s![0..actual_k]).to_owned(),
+            vt: vt_full.slice(s![0..actual_k, ..]).to_owned(),
+        })
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        let (h, w) = block.dim();
+        let m = nalgebra::DMatrix::from_row_iterator(h, w, block.iter().copied());
+        let svd = m.svd(true, true);
+
+        let u_na = svd.u.ok_or("nalgebra SVD nie zwróciło macierzy U")?;
+        let vt_na = svd.v_t.ok_or("nalgebra SVD nie zwróciło macierzy V^T")?;
+
+        let actual_k = k.min(svd.singular_values.len());
+
+        // u_na ma wymiar (h, min(h, w)) -> bierzemy pierwsze actual_k kolumn
+        let mut u = Array2::<f64>::zeros((h, actual_k));
+        for r in 0..h {
+            for c in 0..actual_k {
+                u[[r, c]] = u_na[(r, c)];
+            }
+        }
+
+        // vt_na ma wymiar (min(h, w), w) -> bierzemy pierwsze actual_k wierszy
+        let mut vt = Array2::<f64>::zeros((actual_k, w));
+        for r in 0..actual_k {
+            for c in 0..w {
+                vt[[r, c]] = vt_na[(r, c)];
+            }
+        }
+
+        let sigma = Array1::from_vec(
+            svd.singular_values
+                .iter()
+                .take(actual_k)
+                .copied()
+                .collect(),
+        );
+
+        Ok(TruncatedSvdResult { u, sigma, vt })
+    }
 }
 
 /// Zapisuje wartości osobliwe dla kanałów H, S, V do pliku CSV (kolumny: index,H,S,V).
@@ -108,7 +165,7 @@ mod tests {
                 0.0, 2.0, 1.0, 6.0,
             ],
         )
-        .unwrap();
+            .unwrap();
 
         let res = truncated_svd(&a.view(), 4).unwrap();
         assert_eq!(res.u.dim(), (4, 4));
