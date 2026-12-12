@@ -4,10 +4,16 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-z1 = { path = "../z1" }
-z2 = { path = "../z2" }
+#z1 = { path = "../z1" }
+#z2 = { path = "../z2" }
 ndarray = { workspace = true }
-ndarray-linalg = { workspace = true }
+#ndarray-linalg = { workspace = true, default-features = false }
 image = { workspace = true }
 csv = { workspace = true }
 serde = { workspace = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+ndarray-linalg = { workspace = true, features = ["openblas-system"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+nalgebra = { workspace = true }
