@@ -121,27 +121,40 @@ fn draw_leaf_border(
     let t = (raw_thickness * scale).min(w.div_ceil(2)).min(h.div_ceil(2));
     let pixel = Luma([color]);
 
-    // Górna i dolna krawędź
+    // Górna krawędź (reprezentująca rank)
     for y in y0..(y0 + t) {
         for x in x0..x1 {
             img.put_pixel(x as u32, y as u32, pixel);
         }
     }
-    for y in (y1 - t)..y1 {
-        for x in x0..x1 {
-            img.put_pixel(x as u32, y as u32, pixel);
-        }
-    }
 
-    // Lewa i prawa krawędź
+    // Lewa krawędź (reprezentująca rank)
     for y in y0..y1 {
         for x in x0..(x0 + t) {
             img.put_pixel(x as u32, y as u32, pixel);
         }
     }
+
+    // Cienkie szare obramowanie całego bloku (1 px, bez zamazywania pasa rangi na górze i po lewej)
+    let outline_px = Luma([140]);
+    let y_bottom = y1.saturating_sub(1);
+    let x_right = x1.saturating_sub(1);
+
+    // Dolna krawędź
+    for x in x0..x1 {
+        img.put_pixel(x as u32, y_bottom as u32, outline_px);
+    }
+    // Prawa krawędź
     for y in y0..y1 {
-        for x in (x1 - t)..x1 {
-            img.put_pixel(x as u32, y as u32, pixel);
+        img.put_pixel(x_right as u32, y as u32, outline_px);
+    }
+    // Górna i lewa obwódka (tylko po zewnętrznej stronie lub w miejscach niepokrytych przez pas rangi)
+    if t == 0 {
+        for x in x0..x1 {
+            img.put_pixel(x as u32, y0 as u32, outline_px);
+        }
+        for y in y0..y1 {
+            img.put_pixel(x0 as u32, y as u32, outline_px);
         }
     }
 }

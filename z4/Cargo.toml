@@ -3,6 +3,10 @@ name = "z4"
 version = "0.1.0"
 edition = "2024"
 
+[[bin]]
+name = "experiments"
+path = "src/experiments.rs"
+
 [dependencies]
 z1 = { path = "../z1" }
 z2 = { path = "../z2" }
